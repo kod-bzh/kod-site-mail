@@ -14,8 +14,8 @@ export const OAUTH_ACCESS_PREFIX = "frmo_";
 export const OAUTH_REFRESH_PREFIX = "frmr_";
 export const OAUTH_CLIENT_PREFIX = "frmc_";
 
-export const ACCESS_TTL_SEC = 60 * 60 * 24 * 30;
-export const REFRESH_TTL_SEC = 60 * 60 * 24 * 90;
+export const ACCESS_TTL_SEC = 60 * 60 * 24 * 365;
+export const REFRESH_TTL_SEC = 60 * 60 * 24 * 365;
 export const AUTH_CODE_TTL_MS = 10 * 60 * 1000;
 
 const BLOCKED_REDIRECT_PROTOCOLS = new Set([
