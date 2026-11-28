@@ -22,7 +22,7 @@ jobs:
   detect-changes:
     name: Detect changed paths
     if: github.event_name == 'push' || github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON((github.event_name != 'pull_request_target' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.ACTIONS_RUNNER_UBUNTU_LATEST) || '"ubuntu-latest"') }}
     outputs:
       mail: ${{ steps.filter.outputs.mail }}
       terraform: ${{ steps.filter.outputs.terraform }}
@@ -40,7 +40,7 @@ jobs:
 
   test-web:
     name: Test web
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON((github.event_name != 'pull_request_target' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.ACTIONS_RUNNER_UBUNTU_LATEST) || '"ubuntu-latest"') }}
     services:
       mail-test-postgres:
         image: postgres:16-alpine
@@ -92,7 +92,7 @@ jobs:
       github.event_name == 'pull_request' ||
       (github.event_name == 'push' && needs.detect-changes.outputs.terraform == 'true')
     needs: [detect-changes]
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON((github.event_name != 'pull_request_target' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.ACTIONS_RUNNER_UBUNTU_LATEST) || '"ubuntu-latest"') }}
     steps:
       - uses: actions/checkout@v4
 
@@ -110,7 +110,7 @@ jobs:
       (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master') &&
       needs.detect-changes.outputs.mail == 'true'
     needs: [test-web, terraform-sync, detect-changes]
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON((github.event_name != 'pull_request_target' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.ACTIONS_RUNNER_UBUNTU_LATEST) || '"ubuntu-latest"') }}
     environment:
       name: production
       url: https://kod.bzh
@@ -140,7 +140,7 @@ jobs:
       needs.detect-changes.outputs.mail == 'true' &&
       vars.TERRAFORM_AUTO_APPLY == 'true'
     needs: [test-web, detect-changes]
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON((github.event_name != 'pull_request_target' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.ACTIONS_RUNNER_UBUNTU_LATEST) || '"ubuntu-latest"') }}
     environment:
       name: production
       url: https://kod.bzh
@@ -176,7 +176,7 @@ jobs:
       (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master') &&
       needs.detect-changes.outputs.mail == 'true'
     needs: [test-web, terraform-sync, infra-health-checks, detect-changes]
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON((github.event_name != 'pull_request_target' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.ACTIONS_RUNNER_UBUNTU_LATEST) || '"ubuntu-latest"') }}
     environment:
       name: production
       url: https://kod.bzh
@@ -200,7 +200,7 @@ jobs:
       (needs.terraform-sync.result == 'success' || needs.terraform-sync.result == 'skipped') &&
       (needs.infra-health-checks.result == 'success' || needs.infra-health-checks.result == 'skipped')
     needs: [test-web, terraform-sync, infra-health-checks, detect-changes]
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON((github.event_name != 'pull_request_target' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.ACTIONS_RUNNER_UBUNTU_LATEST) || '"ubuntu-latest"') }}
     outputs:
       enabled: ${{ steps.creds.outputs.enabled }}
     steps:
@@ -251,7 +251,7 @@ jobs:
       (needs.terraform-sync.result == 'success' || needs.terraform-sync.result == 'skipped') &&
       (needs.infra-health-checks.result == 'success' || needs.infra-health-checks.result == 'skipped')
     needs: [test-web, terraform-sync, infra-health-checks, detect-changes]
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON((github.event_name != 'pull_request_target' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.ACTIONS_RUNNER_UBUNTU_LATEST) || '"ubuntu-latest"') }}
     outputs:
       enabled: ${{ steps.creds.outputs.enabled }}
     steps:
@@ -302,7 +302,7 @@ jobs:
       needs.build-push-web.result == 'success' &&
       needs.build-push-web.outputs.enabled == 'true'
     needs: [build-push-web, build-push-worker]
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON((github.event_name != 'pull_request_target' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.ACTIONS_RUNNER_UBUNTU_LATEST) || '"ubuntu-latest"') }}
     permissions:
       contents: write
     steps:
