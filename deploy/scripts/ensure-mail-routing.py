@@ -99,7 +99,8 @@ def call(base, token, method, args):
 
 
 def reconcile(api, state, own_addresses, dry_run=False):
-    domains = [d["name"] for d in api("x:Domain/get", {"properties": ["name"]})["list"]]
+    domain_ids = api("x:Domain/query", {"filter": {}})["ids"]
+    domains = [d["name"] for d in api("x:Domain/get", {"ids": domain_ids, "properties": ["name"]})["list"]]
     external = external_domains(domains, own_addresses, state.get("externalDomains", []))
     routes = api("x:MtaRoute/get", {"properties": ["name", "@type"]})["list"]
     mx = next((r["name"] for r in routes if r["@type"] == "Mx" and r["name"] == "mx-direct"), None)

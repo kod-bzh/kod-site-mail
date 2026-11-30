@@ -17,7 +17,7 @@ env:
   PRIMARY_PLATFORM_DOMAIN: kod.bzh
   AUTH_URL: https://kod.bzh
   WEBMAIL_URL: https://webmail.kod.bzh
-  REGISTRY: rg.fr-par.scw.cloud/framm-kod-digor
+  REGISTRY: rg.fr-par.scw.cloud/codit-platform-1d0c1022
 
 jobs:
   test-web:
@@ -81,11 +81,11 @@ jobs:
       - name: Check registry credentials
         id: creds
         run: |
-          if [ -n "${{ secrets.SCW_SECRET_KEY }}" ]; then
+          if [ -n "${{ secrets.KOD_REGISTRY_PUSH_KEY }}" ]; then
             echo "enabled=true" >> "$GITHUB_OUTPUT"
           else
             echo "enabled=false" >> "$GITHUB_OUTPUT"
-            echo "Secret SCW_SECRET_KEY absent — publication des images ignorée"
+            echo "Secret KOD_REGISTRY_PUSH_KEY absent — publication des images ignorée"
           fi
 
       - name: Set up Docker Buildx
@@ -98,7 +98,7 @@ jobs:
         with:
           registry: rg.fr-par.scw.cloud
           username: nologin
-          password: ${{ secrets.SCW_SECRET_KEY }}
+          password: ${{ secrets.KOD_REGISTRY_PUSH_KEY }}
 
       - name: Build & push web
         if: steps.creds.outputs.enabled == 'true'
@@ -108,10 +108,10 @@ jobs:
           platforms: linux/amd64
           push: true
           tags: |
-            ${{ env.REGISTRY }}/web:${{ github.sha }}
-            ${{ env.REGISTRY }}/web:latest
-          cache-from: type=registry,ref=${{ env.REGISTRY }}/web:buildcache
-          cache-to: type=registry,ref=${{ env.REGISTRY }}/web:buildcache,mode=max
+            ${{ env.REGISTRY }}/kod-web:${{ github.sha }}
+            ${{ env.REGISTRY }}/kod-web:latest
+          cache-from: type=registry,ref=${{ env.REGISTRY }}/kod-web:buildcache
+          cache-to: type=registry,ref=${{ env.REGISTRY }}/kod-web:buildcache,mode=max
 
   build-push-worker:
     name: Build & push worker image
@@ -126,11 +126,11 @@ jobs:
       - name: Check registry credentials
         id: creds
         run: |
-          if [ -n "${{ secrets.SCW_SECRET_KEY }}" ]; then
+          if [ -n "${{ secrets.KOD_REGISTRY_PUSH_KEY }}" ]; then
             echo "enabled=true" >> "$GITHUB_OUTPUT"
           else
             echo "enabled=false" >> "$GITHUB_OUTPUT"
-            echo "Secret SCW_SECRET_KEY absent — publication des images ignorée"
+            echo "Secret KOD_REGISTRY_PUSH_KEY absent — publication des images ignorée"
           fi
 
       - name: Set up Docker Buildx
@@ -143,7 +143,7 @@ jobs:
         with:
           registry: rg.fr-par.scw.cloud
           username: nologin
-          password: ${{ secrets.SCW_SECRET_KEY }}
+          password: ${{ secrets.KOD_REGISTRY_PUSH_KEY }}
 
       - name: Build & push worker
         if: steps.creds.outputs.enabled == 'true'
@@ -154,7 +154,7 @@ jobs:
           platforms: linux/amd64
           push: true
           tags: |
-            ${{ env.REGISTRY }}/worker:${{ github.sha }}
-            ${{ env.REGISTRY }}/worker:latest
-          cache-from: type=registry,ref=${{ env.REGISTRY }}/worker:buildcache
-          cache-to: type=registry,ref=${{ env.REGISTRY }}/worker:buildcache,mode=max
+            ${{ env.REGISTRY }}/kod-worker:${{ github.sha }}
+            ${{ env.REGISTRY }}/kod-worker:latest
+          cache-from: type=registry,ref=${{ env.REGISTRY }}/kod-worker:buildcache
+          cache-to: type=registry,ref=${{ env.REGISTRY }}/kod-worker:buildcache,mode=max

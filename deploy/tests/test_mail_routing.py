@@ -38,12 +38,32 @@ class MailRoutingTests(unittest.TestCase):
         calls = []
         def api(method, args):
             calls.append(method)
+            if method == "x:Domain/query":
+                return {"ids": ["sender-id"]}
+            if method == "x:Domain/get":
+                self.assertEqual(args["ids"], ["sender-id"])
             rows = {"x:Domain/get": [{"name": "sender.example"}], "x:MtaRoute/get": [{"name": "mx-direct", "@type": "Mx"}], "x:MtaDeliverySchedule/get": [{"name": "remote"}], "x:MtaOutboundStrategy/get": [strategy]}
             return {"list": rows[method]}
         with patch.object(routing, "external_domains", return_value=["sender.example"]):
             routing.reconcile(api, {}, set(), True)
         self.assertFalse(any(method.endswith("/set") for method in calls))
         self.assertEqual(strategy["tls"], "keep")
+
+    def test_reconcile_includes_domains_beyond_default_get_window(self):
+        ids = [str(i) for i in range(12)]
+        seen = []
+        strategy = {"route": {"match": {}, "else": "'mx-direct'"}, "schedule": {"match": {}, "else": "'remote'"}}
+        def api(method, args):
+            if method == "x:Domain/query":
+                return {"ids": ids}
+            if method == "x:Domain/get":
+                seen.extend(args.get("ids", ids[:10]))
+                return {"list": [{"name": "domain"+i+".example"} for i in args.get("ids", ids[:10])]}
+            return {"list": {"x:MtaRoute/get": [{"name":"mx-direct", "@type":"Mx"}], "x:MtaDeliverySchedule/get": [{"name":"remote"}], "x:MtaOutboundStrategy/get": [strategy]}[method]}
+        with patch.object(routing, "external_domains", side_effect=lambda domains, *_: domains):
+            result, _ = routing.reconcile(api, {}, set(), True)
+        self.assertEqual(seen, ids)
+        self.assertIn("domain11.example", result["externalDomains"])
 
     def test_expression_injection_is_rejected(self):
         with self.assertRaises(RuntimeError):
