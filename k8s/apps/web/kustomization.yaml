@@ -11,6 +11,6 @@ resources:
 images:
   # newTag mis à jour automatiquement par la CI (job build-push)
   - name: rg.fr-par.scw.cloud/framm-kod-digor/web
-    newTag: b44e79d90d9f14d051c6bced1875f9b7810be788
+    newTag: b8b79f80f7a7531a48e5a2a67b9f0b566da1a1f7
   - name: rg.fr-par.scw.cloud/framm-kod-digor/worker
-    newTag: b44e79d90d9f14d051c6bced1875f9b7810be788
+    newTag: b8b79f80f7a7531a48e5a2a67b9f0b566da1a1f7
