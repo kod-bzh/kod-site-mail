@@ -23,6 +23,9 @@ avec la version de retour arrière. Un retour d'images ne restaure pas des donn�
 Les services mail utilisent leur propre Compose, les mêmes versions et configurations
 qu'avant la migration, ainsi que les tâches natives DKIM, routage et accusés MD2.
 Le certificat applicatif et les certificats mail sont renouvelés par certbot.
+L'unité `md2-mail-receipts-forward.service` conserve l'accès de coordination SQLite
+au répertoire des accusés, en plus de son état propre. Une lecture SQLite en mode
+`ro` nécessite aussi cet accès pour le journal WAL ; retirer ce droit bloque la collecte.
 
 ## Sauvegardes et restauration
 
