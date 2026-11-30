@@ -4,6 +4,7 @@ metadata:
   name: web
   annotations:
     cert-manager.io/cluster-issuer: letsencrypt
+    traefik.ingress.kubernetes.io/router.middlewares: framm-legacy-domain-redirect@kubernetescrd
 spec:
   ingressClassName: traefik
   tls:
@@ -54,3 +55,13 @@ spec:
                 name: web
                 port:
                   number: 80
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: legacy-domain-redirect
+spec:
+  redirectRegex:
+    regex: '^https?://(?:www\.)?kod-digor\.bzh(?::[0-9]+)?/(.*)'
+    replacement: "https://kod.bzh/${1}"
+    permanent: true
