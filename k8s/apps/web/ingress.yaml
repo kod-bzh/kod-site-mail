@@ -62,6 +62,6 @@ metadata:
   name: legacy-domain-redirect
 spec:
   redirectRegex:
-    regex: '^https?://(?:www\.)?kod-digor\.bzh(?::[0-9]+)?/(.*)'
+    regex: '^https?://(?:www[.])?kod-digor[.]bzh(?::[0-9]+)?/(.*)'
     replacement: "https://kod.bzh/${1}"
     permanent: true
