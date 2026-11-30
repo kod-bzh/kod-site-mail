@@ -1,7 +1,8 @@
-# GitOps Framm — push sur main/master → déploiement prod automatique
+# KOD Proxmox — tests and immutable image builds; production promotion is explicit.
 name: Deploy
 
 on:
+  workflow_dispatch:
   push:
     branches:
       - main
@@ -19,25 +20,6 @@ env:
   REGISTRY: rg.fr-par.scw.cloud/framm-kod-digor
 
 jobs:
-  detect-changes:
-    name: Detect changed paths
-    if: github.event_name == 'push' || github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
-    outputs:
-      mail: ${{ steps.filter.outputs.mail }}
-      terraform: ${{ steps.filter.outputs.terraform }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: dorny/paths-filter@v3
-        id: filter
-        with:
-          filters: |
-            mail:
-              - 'deploy/**'
-              - 'terraform/**'
-            terraform:
-              - 'terraform/**'
-
   test-web:
     name: Test web
     runs-on: ubuntu-latest
@@ -86,120 +68,10 @@ jobs:
       - run: npm run build -- --webpack
       - run: npx tsc --noEmit --incremental false
 
-  terraform-validate:
-    name: Terraform validate
-    if: >-
-      github.event_name == 'pull_request' ||
-      (github.event_name == 'push' && needs.detect-changes.outputs.terraform == 'true')
-    needs: [detect-changes]
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: hashicorp/setup-terraform@v3
-        with:
-          terraform_version: 1.5.0
-
-      - run: terraform init -backend=false && terraform validate
-        working-directory: terraform/environments/prod
-
-  infra-health-checks:
-    name: Infra health checks
-    if: >-
-      github.event_name == 'push' &&
-      (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master') &&
-      needs.detect-changes.outputs.mail == 'true'
-    needs: [test-web, terraform-sync, detect-changes]
-    runs-on: ubuntu-latest
-    environment:
-      name: production
-      url: https://kod.bzh
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-
-      - name: Run Stalwart / TEM smoke tests
-        env:
-          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
-          MAIL_PUBLIC_IP: ${{ secrets.MAIL_PUBLIC_IP }}
-          STALWART_URL: https://mail.${{ env.PRIMARY_PLATFORM_DOMAIN }}
-          WEBMAIL_URL: ${{ env.WEBMAIL_URL }}
-          PLATFORM_DOMAINS: ${{ env.PRIMARY_PLATFORM_DOMAIN }}
-          PRIMARY_PLATFORM_DOMAIN: ${{ env.PRIMARY_PLATFORM_DOMAIN }}
-        run: ./deploy/scripts/ci-infra-health-checks.sh
-
-  terraform-sync:
-    # DNS migrations require an inspected plan before infrastructure replacement.
-    name: Terraform sync (explicit opt-in)
-    if: >-
-      github.event_name == 'push' &&
-      (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master') &&
-      needs.detect-changes.outputs.mail == 'true' &&
-      vars.TERRAFORM_AUTO_APPLY == 'true'
-    needs: [test-web, detect-changes]
-    runs-on: ubuntu-latest
-    environment:
-      name: production
-      url: https://kod.bzh
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: hashicorp/setup-terraform@v3
-        with:
-          terraform_version: 1.5.0
-
-      - name: Apply Terraform and propagate OUTBOUND_SMTP_RELAY
-        env:
-          SCW_ACCESS_KEY: ${{ secrets.SCW_ACCESS_KEY }}
-          SCW_SECRET_KEY: ${{ secrets.SCW_SECRET_KEY }}
-          SCW_PROJECT_ID: ${{ secrets.SCW_PROJECT_ID }}
-          ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
-          BUREAU_ADMIN_EMAIL: ${{ secrets.BUREAU_ADMIN_EMAIL }}
-          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
-          MAIL_PUBLIC_IP: ${{ secrets.MAIL_PUBLIC_IP }}
-          GOOGLE_MIGRATION_CLIENT_ID: ${{ secrets.GOOGLE_MIGRATION_CLIENT_ID }}
-          GOOGLE_MIGRATION_CLIENT_SECRET: ${{ secrets.GOOGLE_MIGRATION_CLIENT_SECRET }}
-          MICROSOFT_MIGRATION_CLIENT_ID: ${{ secrets.MICROSOFT_MIGRATION_CLIENT_ID }}
-          MICROSOFT_MIGRATION_CLIENT_SECRET: ${{ secrets.MICROSOFT_MIGRATION_CLIENT_SECRET }}
-          ADMIN_MAIL_TOKEN: ${{ secrets.ADMIN_MAIL_TOKEN }}
-          DNS_ENABLED: "true"
-          TEM_ENABLED: "true"
-        run: ./deploy/scripts/ci-terraform-sync.sh
-
-  deploy-prod:
-    name: Deploy mail VM
-    if: >-
-      github.event_name == 'push' &&
-      (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master') &&
-      needs.detect-changes.outputs.mail == 'true'
-    needs: [test-web, terraform-sync, infra-health-checks, detect-changes]
-    runs-on: ubuntu-latest
-    environment:
-      name: production
-      url: https://kod.bzh
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Deploy mail stack only
-        env:
-          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
-          MAIL_PUBLIC_IP: ${{ secrets.MAIL_PUBLIC_IP }}
-          BULWARK_SESSION_SECRET: ${{ secrets.BULWARK_SESSION_SECRET }}
-        run: ./deploy/scripts/ci-deploy-mail.sh
-
   build-push-web:
     name: Build & push web image
-    if: >-
-      github.event_name == 'push' &&
-      (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master') &&
-      always() &&
-      needs.test-web.result == 'success' &&
-      (needs.terraform-sync.result == 'success' || needs.terraform-sync.result == 'skipped') &&
-      (needs.infra-health-checks.result == 'success' || needs.infra-health-checks.result == 'skipped')
-    needs: [test-web, terraform-sync, infra-health-checks, detect-changes]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.test-web.result == 'success'
+    needs: [test-web]
     runs-on: ubuntu-latest
     outputs:
       enabled: ${{ steps.creds.outputs.enabled }}
@@ -213,7 +85,7 @@ jobs:
             echo "enabled=true" >> "$GITHUB_OUTPUT"
           else
             echo "enabled=false" >> "$GITHUB_OUTPUT"
-            echo "Secret SCW_SECRET_KEY absent — build Kapsule sauté"
+            echo "Secret SCW_SECRET_KEY absent — publication des images ignorée"
           fi
 
       - name: Set up Docker Buildx
@@ -243,14 +115,8 @@ jobs:
 
   build-push-worker:
     name: Build & push worker image
-    if: >-
-      github.event_name == 'push' &&
-      (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master') &&
-      always() &&
-      needs.test-web.result == 'success' &&
-      (needs.terraform-sync.result == 'success' || needs.terraform-sync.result == 'skipped') &&
-      (needs.infra-health-checks.result == 'success' || needs.infra-health-checks.result == 'skipped')
-    needs: [test-web, terraform-sync, infra-health-checks, detect-changes]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.test-web.result == 'success'
+    needs: [test-web]
     runs-on: ubuntu-latest
     outputs:
       enabled: ${{ steps.creds.outputs.enabled }}
@@ -264,7 +130,7 @@ jobs:
             echo "enabled=true" >> "$GITHUB_OUTPUT"
           else
             echo "enabled=false" >> "$GITHUB_OUTPUT"
-            echo "Secret SCW_SECRET_KEY absent — build Kapsule sauté"
+            echo "Secret SCW_SECRET_KEY absent — publication des images ignorée"
           fi
 
       - name: Set up Docker Buildx
@@ -292,32 +158,3 @@ jobs:
             ${{ env.REGISTRY }}/worker:latest
           cache-from: type=registry,ref=${{ env.REGISTRY }}/worker:buildcache
           cache-to: type=registry,ref=${{ env.REGISTRY }}/worker:buildcache,mode=max
-
-  gitops-update:
-    name: Update image tags (GitOps)
-    if: >-
-      always() &&
-      github.event_name == 'push' &&
-      (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master') &&
-      needs.build-push-web.result == 'success' &&
-      needs.build-push-web.outputs.enabled == 'true'
-    needs: [build-push-web, build-push-worker]
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Update image tags (GitOps)
-        run: |
-          sed -i "/name: rg.fr-par.scw.cloud\/framm-kod-digor\/web/,/newTag:/ s/newTag: .*/newTag: ${{ github.sha }}/" k8s/apps/web/kustomization.yaml
-          if [ "${{ needs.build-push-worker.result }}" = "success" ]; then
-            sed -i "/name: rg.fr-par.scw.cloud\/framm-kod-digor\/worker/,/newTag:/ s/newTag: .*/newTag: ${{ github.sha }}/" k8s/apps/web/kustomization.yaml
-          fi
-          git config user.name "framm-ci"
-          git config user.email "ci@kod.bzh"
-          git add k8s/apps/web/kustomization.yaml
-          git diff --cached --quiet || {
-            git commit -m "chore: deploy ${GITHUB_SHA::8} [skip ci]"
-            git push
-          }
